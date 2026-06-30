@@ -58,13 +58,6 @@ function randomPriceFactor() {
   return 1 + sign * magnitude
 }
 
-function biasedChangeDelta() {
-  if (Math.random() < 0.12) {
-    return -(0.00005 + Math.random() * 0.00035)
-  }
-  return 0.00008 + Math.random() * 0.00042
-}
-
 function SparklineSVG({ points, positive }) {
   const fillId = useId().replace(/:/g, '')
   if (points.length < 2) return null
@@ -136,7 +129,6 @@ function App() {
   const [changePct, setChangePct] = useState(INITIAL_CHANGE_PCT)
   const [emptied, setEmptied] = useState(false)
   const lastBalanceRef = useRef(INITIAL_BALANCE)
-  const emptiedRef = useRef(false)
   const [coins, setCoins] = useState(() =>
     SEED_COINS.map((c) => ({
       ...c,
@@ -152,7 +144,6 @@ function App() {
     setChangeAmount(0)
     setChangePct(0)
     setEmptied(true)
-    emptiedRef.current = true
   }, [])
 
   const restoreAccount = useCallback(() => {
@@ -160,23 +151,9 @@ function App() {
     setChangeAmount(INITIAL_CHANGE_AMOUNT)
     setChangePct(INITIAL_CHANGE_PCT)
     setEmptied(false)
-    emptiedRef.current = false
   }, [])
 
   const tick = useCallback(() => {
-    if (!emptiedRef.current) {
-      setBalance((b) => b * randomPriceFactor())
-      setChangeAmount((a) => {
-        const next = a * (1 + biasedChangeDelta())
-        return Math.abs(next) < 500 ? a : next
-      })
-      setChangePct((p) => {
-        const drift = biasedChangeDelta() * (Math.random() < 0.5 ? 8 : 4)
-        let next = p + drift * 100
-        next = Math.min(4.5, Math.max(-0.35, next))
-        return next
-      })
-    }
     setCoins((prev) =>
       prev.map((row) => {
         const factor = randomPriceFactor()
@@ -350,7 +327,7 @@ function App() {
                   <TrendingUp className="size-3.5 text-emerald-400" strokeWidth={2} />
                   Total balance
                 </span>
-                <span className="text-slate-500">Updated live (mock)</span>
+                <span className="text-slate-500">Current account balance</span>
               </div>
 
               <div className="relative inline-block max-w-full">
