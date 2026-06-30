@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { motion, useMotionValueEvent, useSpring } from 'framer-motion'
 import {
   Bell,
@@ -6,6 +6,8 @@ import {
   LayoutDashboard,
   LineChart,
   Menu,
+  RotateCcw,
+  Send,
   Settings,
   TrendingDown,
   TrendingUp,
@@ -132,6 +134,9 @@ function App() {
   const [balance, setBalance] = useState(INITIAL_BALANCE)
   const [changeAmount, setChangeAmount] = useState(INITIAL_CHANGE_AMOUNT)
   const [changePct, setChangePct] = useState(INITIAL_CHANGE_PCT)
+  const [emptied, setEmptied] = useState(false)
+  const lastBalanceRef = useRef(INITIAL_BALANCE)
+  const emptiedRef = useRef(false)
   const [coins, setCoins] = useState(() =>
     SEED_COINS.map((c) => ({
       ...c,
@@ -139,18 +144,39 @@ function App() {
     })),
   )
 
+  const emptyAccount = useCallback(() => {
+    setBalance((b) => {
+      if (b > 0) lastBalanceRef.current = b
+      return 0
+    })
+    setChangeAmount(0)
+    setChangePct(0)
+    setEmptied(true)
+    emptiedRef.current = true
+  }, [])
+
+  const restoreAccount = useCallback(() => {
+    setBalance(lastBalanceRef.current || INITIAL_BALANCE)
+    setChangeAmount(INITIAL_CHANGE_AMOUNT)
+    setChangePct(INITIAL_CHANGE_PCT)
+    setEmptied(false)
+    emptiedRef.current = false
+  }, [])
+
   const tick = useCallback(() => {
-    setBalance((b) => b * randomPriceFactor())
-    setChangeAmount((a) => {
-      const next = a * (1 + biasedChangeDelta())
-      return Math.abs(next) < 500 ? a : next
-    })
-    setChangePct((p) => {
-      const drift = biasedChangeDelta() * (Math.random() < 0.5 ? 8 : 4)
-      let next = p + drift * 100
-      next = Math.min(4.5, Math.max(-0.35, next))
-      return next
-    })
+    if (!emptiedRef.current) {
+      setBalance((b) => b * randomPriceFactor())
+      setChangeAmount((a) => {
+        const next = a * (1 + biasedChangeDelta())
+        return Math.abs(next) < 500 ? a : next
+      })
+      setChangePct((p) => {
+        const drift = biasedChangeDelta() * (Math.random() < 0.5 ? 8 : 4)
+        let next = p + drift * 100
+        next = Math.min(4.5, Math.max(-0.35, next))
+        return next
+      })
+    }
     setCoins((prev) =>
       prev.map((row) => {
         const factor = randomPriceFactor()
@@ -366,6 +392,30 @@ function App() {
                 </span>
                 <span className="text-slate-500 font-normal">24h</span>
               </motion.div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={emptyAccount}
+                  disabled={emptied}
+                  className="inline-flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-300 transition-colors hover:border-rose-500/60 hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-rose-500/30 disabled:hover:bg-rose-500/10"
+                >
+                  <Send className="size-4" strokeWidth={1.75} />
+                  Transfer out
+                </button>
+                <button
+                  type="button"
+                  onClick={restoreAccount}
+                  disabled={!emptied}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900/60 px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:border-slate-600 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-700/80 disabled:hover:text-slate-300"
+                >
+                  <RotateCcw className="size-4" strokeWidth={1.75} />
+                  Restore
+                </button>
+                {emptied && (
+                  <span className="text-xs text-slate-500">Account emptied — balance transferred</span>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:max-w-md lg:max-w-xs">
